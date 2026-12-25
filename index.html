@@ -35,6 +35,7 @@
     html[data-palette]:not([data-palette="midnight"]) .pomodoro-dial-inner small{color:var(--theme-muted)!important}
     html[data-palette]:not([data-palette="midnight"]) .sidebar{color:#fff!important}
     html[data-palette]:not([data-palette="midnight"]) .app-footer{color:var(--theme-light)!important}
+    html[data-palette]:not([data-palette="midnight"]) .sidebar,html[data-palette]:not([data-palette="midnight"]) .sidebar *{color:#fff!important}
   </style>
 </head>
 <body>
@@ -168,5 +169,41 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="js/core.js?v=1"></script>
   <script src="js/planner.js?v=1"></script>
+  <script>
+  /* Contraste automático: texto sobre fundo escuro vira branco (qualquer paleta). */
+  (function(){
+    function lum(c){
+      if(!c)return null;var m;
+      if(c.indexOf('color(srgb')===0){m=c.match(/[\d.]+/g).slice(0,3).map(function(x){return parseFloat(x)*255})}
+      else{m=(c.match(/[\d.]+/g)||[]).slice(0,3).map(Number);if(m.length<3)return null}
+      var f=function(x){x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};
+      return .2126*f(m[0])+.7152*f(m[1])+.0722*f(m[2]);
+    }
+    function isClear(c){return !c||/rgba\(0, 0, 0, 0\)|transparent/.test(c)}
+    function bgOf(el){
+      for(var n=el;n&&n.nodeType===1;n=n.parentElement){
+        var cs=getComputedStyle(n);
+        if(!isClear(cs.backgroundColor))return cs.backgroundColor;
+      }
+      return 'rgb(255, 255, 255)';
+    }
+    function fix(){
+      document.querySelectorAll('[data-contrast-fixed]').forEach(function(el){el.style.removeProperty('color');el.removeAttribute('data-contrast-fixed')});
+      document.querySelectorAll('body *').forEach(function(el){
+        var hasText=false;
+        for(var i=0;i<el.childNodes.length;i++){var t=el.childNodes[i];if(t.nodeType===3&&t.textContent.trim()){hasText=true;break}}
+        if(!hasText)return;
+        var fg=lum(getComputedStyle(el).color), bg=lum(bgOf(el));
+        if(fg==null||bg==null)return;
+        if(bg<0.2 && fg<0.45){el.style.setProperty('color','#ffffff','important');el.setAttribute('data-contrast-fixed','1')}
+      });
+    }
+    var t=null;
+    function later(ms){clearTimeout(t);t=setTimeout(fix,ms||60)}
+    window.addEventListener('load',function(){later(80)});
+    new MutationObserver(function(){later(60)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+    new MutationObserver(function(){later(350)}).observe(document.documentElement,{attributes:true,attributeFilter:['data-palette']});
+  })();
+  </script>
 </body>
 </html>
